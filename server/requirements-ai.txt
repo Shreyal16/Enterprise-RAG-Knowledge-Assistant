@@ -1,0 +1,16 @@
+# Heavy Local AI, Parsing, OCR & Evaluation Dependencies (install on D: cache!)
+# Usage (ensures pip/HF/torch caches stay on D:):
+#   $env:PIP_CACHE_DIR="D:\rag\storage\cache\pip"
+#   $env:HF_HOME="D:\rag\storage\cache\huggingface"
+#   pip install -r server\requirements-ai.txt
+
+# Install PyTorch CUDA FIRST, then use constraints so docling/ragas never overwrite with CPU torch:
+#   pip install torch==2.6.0+cu124 torchvision==0.21.0+cu124 --index-url https://download.pytorch.org/whl/cu124
+#   pip install -c infrastructure\pip-constraints-cuda.txt -r server\requirements-ai.txt
+docling>=2.15.0
+rapidocr-onnxruntime>=1.4.0
+pypdf>=5.1.0
+sentence-transformers>=3.3.0
+ragas>=0.2.8
+datasets>=3.1.0
+langchain-ollama>=0.2.0

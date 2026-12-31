@@ -1,0 +1,18 @@
+# Ollama Modelfile for Qwen3 4B Q3_K_M (Exact Quantization)
+#
+# Expected local GGUF source on D: drive:
+#   D:\rag\storage\models\llm\Qwen3-4B-Q3_K_M.gguf
+#
+# Recommended verified source (bartowski / unsloth Qwen3-4B-GGUF Q3_K_M variant):
+#   Verify exact quantization before registering using:
+#     python infrastructure/scripts/verify_gguf_quant.py D:\rag\storage\models\llm\Qwen3-4B-Q3_K_M.gguf
+#
+# Register in Ollama (with OLLAMA_MODELS=D:\rag\storage\models\ollama):
+#   ollama create qwen3-4b-q3 -f infrastructure/ollama/Modelfile.qwen3-4b-q3
+
+FROM D:\rag\storage\models\llm\Qwen3-4B-Q3_K_M.gguf
+
+PARAMETER num_ctx 2048
+PARAMETER temperature 0.2
+PARAMETER top_p 0.9
+PARAMETER repeat_penalty 1.05

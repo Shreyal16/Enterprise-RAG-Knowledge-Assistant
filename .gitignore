@@ -1,0 +1,51 @@
+# Environment & secrets
+.env
+.env.local
+.env.*.local
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Node / Vite
+node_modules/
+client/dist/
+client/coverage/
+*.tsbuildinfo
+
+# Local D-drive runtime binaries & stateful service data (Windows-native dev)
+data/
+runtime/
+.venv/
+
+# Local D-drive runtime storage (keep directory structure via .gitkeep)
+storage/documents/*
+!storage/documents/.gitkeep
+storage/models/*
+!storage/models/.gitkeep
+storage/cache/*
+!storage/cache/.gitkeep
+storage/logs/*
+!storage/logs/.gitkeep
+storage/exports/*
+!storage/exports/.gitkeep
+storage/tmp/*
+!storage/tmp/.gitkeep
+storage/sample_docs/*
+!storage/sample_docs/.gitkeep
+
+# IDE / OS
+.vscode/
+.idea/
+Thumbs.db
+Desktop.ini
+*.log
+.qdrant-initialized
+.qdrant-*
