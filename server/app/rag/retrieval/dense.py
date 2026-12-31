@@ -133,6 +133,7 @@ class QdrantDenseRetriever:
                     dense_score=score,
                     dense_rank=rank,
                     sources=["dense"],
+                    ocr_meta=chunk.ocr_meta_json,
                 )
             )
         return candidates

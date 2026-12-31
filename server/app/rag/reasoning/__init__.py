@@ -1,0 +1,31 @@
+from app.rag.reasoning.multi_doc import (
+    MetricClaim,
+    MultiDocPlan,
+    MultiDocRetrievalResult,
+    NumericDifference,
+    build_multi_doc_plan,
+    build_multi_doc_prompt,
+    detect_multi_doc_intent,
+    detect_potential_conflicts,
+    detect_potential_numeric_differences,
+    extract_metric_claims,
+    list_accessible_indexed_documents,
+    list_accessible_workspace_documents,
+    run_multi_doc_retrieval,
+)
+
+__all__ = [
+    "MetricClaim",
+    "MultiDocPlan",
+    "MultiDocRetrievalResult",
+    "NumericDifference",
+    "build_multi_doc_plan",
+    "build_multi_doc_prompt",
+    "detect_multi_doc_intent",
+    "detect_potential_conflicts",
+    "detect_potential_numeric_differences",
+    "extract_metric_claims",
+    "list_accessible_indexed_documents",
+    "list_accessible_workspace_documents",
+    "run_multi_doc_retrieval",
+]

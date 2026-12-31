@@ -12,9 +12,9 @@ Tracks completion, acceptance criteria, and verification evidence for each seque
 | 3 | Authentication, workspaces, RBAC & document library UI | **Complete & Browser-Verified** | Approved |
 | 4 | Document ingestion pipeline (Docling + RapidOCR, chunking, embeddings, Qdrant, durable BM25) | **Complete, Verified & Browser-Tested (Offline)** | Awaiting Final Approval |
 | 5 | Advanced hybrid retrieval (dense, BM25, RRF, CrossEncoder rerank, diagnostics + Retrieval Lab UI) | **Complete, Verified & Browser-Tested (Offline)** | Awaiting Approval |
-| 6 | Grounded generation, citation validation, SSE streaming & bundled `pdfjs-dist` chat UI | Pending | — |
-| 7 | Multi-document reasoning (comparison, synthesis, conflict detection) | Pending | — |
-| 8 | Local RAG evaluation (Ragas + deterministic metrics + synthetic sample corpus) | Pending | — |
+| 6 | Grounded generation, citation validation, SSE streaming & bundled `pdfjs-dist` chat UI (+ OCR coordinate highlighting) | **Complete, Verified & Browser-Tested (Offline)** | Approved |
+| 7 | Multi-document reasoning (comparison, synthesis, conflict detection) | **Complete, Verified & Browser-Tested (Offline)** | Approved |
+| 8 | Local RAG evaluation (Ragas + deterministic metrics + synthetic sample corpus) | **Complete, Verified & Browser-Tested (Offline)** | Awaiting Approval |
 | 9 | Analytics dashboard, workspace admin, audit logs & diagnostics UI | Pending | — |
 | 10 | Security hardening, full tests, offline verification & optional Linux/cloud Docker deployment | Pending | — |
 
@@ -88,3 +88,40 @@ Tracks completion, acceptance criteria, and verification evidence for each seque
 - [x] Unit + live offline E2E tests (`test_phase5_rrf_and_selector.py`, `test_phase5_hybrid_retrieval_e2e.py`) → **`11/11` unit + `1/1` live offline E2E PASS (`33.88s`)**
 - [x] Real Phase 5 browser E2E (`29bae951-cda5-4800-be9c-395d23111761`): **`8/8` checks passed**, `0` console errors, verified CUDA reranker, BM25 exact ID, Memurai cache hit, PG reconciliation, viewer isolation across all 5 tabs, and reranker disable toggle
 - [x] Frontend `vite build` passed (`4.98s`)
+
+## Phase 6 Acceptance Criteria
+- [x] Local-only `OllamaModelManager` (`qwen3-4b-q3`, `num_ctx=2048`, `think=False` default, `SharedGpuResourceManager` lock, `ollama ps` GPU/CPU split logging, OOM retry at `num_ctx=1024` for both sync and streaming generation) (`app/rag/generation/ollama_manager.py`)
+- [x] Hardened grounded system prompt (`<evidence>` boundary escaping, prompt-injection defense, abstention phrasing, contradiction reporting, non-authoritative history) (`app/rag/generation/prompt_builder.py`)
+- [x] Backend-enforced citation validator stripping fabricated `[C#]` tags, mapping verified IDs to canonical chunk metadata & excerpts, and detecting abstentions (`app/rag/citations/validator.py`)
+- [x] Conversation CRUD, SSE streaming (`POST /api/workspaces/{ws_id}/conversations/{conv_id}/messages/stream`), fast abstention path, audit events, and thumbs up/down feedback persistence with ownership/workspace enforcement (`app/api/chat.py`, wired in `app/main.py`)
+- [x] React `ChatPage.jsx` (`/chat`), SSE `streamChatMessage()` client with CSRF + silent `/auth/refresh` retry (`client/src/services/api.js`), and bundled `pdfjs-dist` `PdfCitationViewer.jsx` using local Vite worker (`pdf.worker.min-*.mjs`, zero CDN) with exact page jump & excerpt highlight overlay
+- [x] Unit tests (`test_phase6_citations_and_prompt.py`) → **`4 passed in 0.10s`**
+- [x] Offline live E2E test (`test_phase6_rag_generation_e2e.py`) → **`1 passed in 38.28s`** (2-page PDF page-2 exact citation, `44.46 tok/s`, `83.3% GPU / 16.7% CPU`, prompt-injection ignored, unanswerable abstention with `0` citations, feedback + history persisted)
+- [x] Frontend `vite build` passed (`5.45s`, local `pdf.worker.min-yatZIOMy.mjs 1,375.84 kB`, zero external CDN/font URLs in `src/`, `index.html`, and `dist/`)
+- [x] Real Phase 6 browser E2E (`fc975247-a4d8-4978-a08f-8d053e05d4ca`): **`12/12` steps passed**, `0` console errors, `0` unexpected failed requests post-login; verified SSE streaming, inline `[C1]` pill, bundled `pdfjs-dist` split view on `p. 2 / 2` with amber highlight overlay, Copy, Feedback, `Insufficient Evidence` abstention badge, reload persistence, auto-title, `New Conversation`, and Delete. Verified live warm-LLM `rerank:cpu` fallback (`3642.7 ms` total) when `qwen3-4b-q3` held VRAM.
+- [x] **OCR-Coordinate Citation Highlighting Extension** (scanned & rotated PDFs):
+  - [x] `RapidOCRAdapter.extract_regions_from_image()` preserves text, confidences, 4-point polygons, bboxes, image dimensions, render scale, and PDF page rotation; Alembic migration `0002_chunk_ocr_regions` applied to PG 16; Qdrant payloads record `has_ocr_regions` & `ocr_region_count`
+  - [x] Propagated `ocr_meta` through `chunker.py`, `dense.py`, `bm25.py`, `rrf.py`, and IDF-weighted `validator.py` (`highlight_strategy`: `ocr_bbox` | `text_layer` | `unavailable`)
+  - [x] `PdfCitationViewer.jsx`: per-page strategy selection, SVG `<polygon>` overlay with rotation-aware transform + `Rotate clockwise` control, fit-to-width default zoom, auto-scroll, and honest warning when OCR coordinates are unavailable (original PDFs untouched)
+  - [x] Unit tests (`8 passed in 0.14s`) + 5-fixture offline E2E (`test_ocr_coordinates_e2e.py`: single-line, multi-line, mixed digital/scanned, rotated `90°`, multi-page w/ intact SHA-256 → **`1 passed in 41.89s`**) + browser screenshot verification on `Major Issues in Data Mining.pdf` `p.2` (`OCR Regions (11)`) & `rotated_90_scan.pdf` (`OCR Regions (2)`, `page rot 90°`)
+
+## Phase 7 Acceptance Criteria
+- [x] Heuristic multi-doc intent detection (`comparison`, `version_diff`, `conflict_detection`, `synthesis`, `single`), year/filename-aware query decomposition, permission-aware per-document retrieval with round-robin balancing, coverage tracking (`covered` vs `uncovered`), deterministic numeric conflict hints, and document-grouped grounding prompts (`app/rag/reasoning/multi_doc.py`)
+- [x] Wired into `app/api/chat.py` (`reasoning_mode`: `auto` | `multi` | `single`, `reasoning` SSE event, persisted `model_meta.multi_doc`, adaptive `num_ctx=4096` recommendation for large multi-doc sets)
+- [x] React `ChatPage.jsx`: Mode selector, `Document Scope` picker, Multi-Doc Reasoning Card (intent badge, `Covered X/Y docs`, doc chips, uncovered doc warning, numeric difference hints)
+- [x] Unit tests (`test_phase7_multi_doc.py`) → **`6 passed in 1.65s`** (independent intents, unrelated unit non-pairing, `version_change` vs `potential_contradiction`, missing year/unindexed/inaccessible tracking, 5-stage coverage requiring supported citations, smart doc-type+year matching)
+- [x] Offline live E2E test (`test_phase7_multi_doc_e2e.py`) → **`1 passed in 81.88s`** (version diff + missing `2027` + `FAILED` doc → `coverage_complete=False`, scoped genuine contradiction `api_timeout` `30s` vs `60s`, unanswerable multi-doc abstention `supported=[]`, **4-role RBAC matrix**: Owner=ALLOW, Admin=ALLOW, Non-Owner Editor=BLOCK, Viewer=BLOCK even with raw UUID in `document_ids`)
+- [x] Safe local Markdown renderer (`client/src/components/MarkdownMessage.jsx`, zero CDN, zero `dangerouslySetInnerHTML`) + Vitest XSS/GFM suite → **`2 passed in 1.27s`**
+- [x] Frontend `vite build` passed (`7.01s`, zero external URLs)
+- [x] Real Phase 7 final browser E2E (`7862f116-c2b2-4b49-b9a9-3d21e685cb62`): **`0` console errors, `0` post-auth failed requests**; verified Test A (`Req:3 Avail:5 Idx:5 Ret:3 Sup:3`, **6** `Version Change` badges, zero false vacation-vs-carryover pairings, actual rendered `<h3>`/`<strong>`/`<table>`/`<li>` + `9` clickable `[C#]` pills) and Test B (`Req:2 Avail:2 Idx:2 Ret:2 Sup:2`, **`Potential Contradiction`** badge for `API / Request Timeout (second)` `30s` vs `60s` with evidence excerpts, smooth citation viewer open).
+
+## Phase 8 Acceptance Criteria
+- [x] Pure deterministic IR & grounding metrics (`Recall@K`, `Context Precision/AP@K`, `MRR`, `NDCG@K`, `Key Fact Recall`, `Citation Validity Rate`, `Abstention Accuracy`, `cosine_similarity`) (`app/evaluation/metrics.py`)
+- [x] 100% local evaluation engine (`qwen3-4b-q3` JSON judge for `faithfulness`/`factual_correctness` + `nomic-embed-text` cosine relevancy, zero hosted APIs, honest `ragas` availability reporting) (`app/evaluation/evaluator.py`)
+- [x] Idempotent 7-category synthetic enterprise corpus & dataset seeder (`simple_factual`, `multi_document`, `exact_keyword`, `table_based`, `conflicting_docs`, `version_diff`, `unanswerable`) (`app/evaluation/sample_corpus.py`)
+- [x] Evaluation API (`capabilities`, `seed-sample`, datasets CRUD, runs history/detail/execute) wired in `app/main.py` (`app/api/evaluation.py`)
+- [x] React Recharts Evaluation Dashboard (`/evaluation`): honest limitations banner, KPI cards, metrics BarChart, cross-run config comparison BarChart, run history table, and failed-case inspector (`client/src/pages/EvaluationPage.jsx`)
+- [x] Unit tests (`test_phase8_eval_metrics.py`) → **`3 passed in 1.51s`**
+- [x] Offline live E2E (`test_phase8_eval_e2e.py`) → **`1 passed in 120.21s`** (7 seeded docs, 2 runs: `Rerank ON + Judge` `pass=1.0`, `faith=1.0`, `recall=1.0`, `prec=1.0`, `rel=0.9207`, `mrr=1.0`, `ndcg=1.0`, `cite_valid=1.0`, `abst=1.0`, `avg=9923.9 ms` vs `Rerank OFF` `avg=4784.5 ms`)
+- [x] Frontend `vite build` passed (`6.20s`, zero CDNs)
+- [x] Real Phase 8 browser E2E (`20a86e53-ca1c-4872-913c-b98abbf717f7`): **`0` console errors, `0` post-auth failed requests**; verified seeding, both runs (`8669.7 ms` vs `5200.8 ms`), both Recharts charts side by side (`6` SVGs), KPI cards, `Show Failed Only` toggle, and all 7 case categories.

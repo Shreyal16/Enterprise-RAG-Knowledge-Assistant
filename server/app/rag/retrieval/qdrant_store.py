@@ -76,6 +76,8 @@ class QdrantStore:
                     "visibility": p.get("visibility", "workspace"),
                     "owner_id": str(p["owner_id"]) if p.get("owner_id") else None,
                     "chunk_type": p.get("chunk_type", "text"),
+                    "has_ocr_regions": bool(p.get("has_ocr_regions", False)),
+                    "ocr_region_count": int(p.get("ocr_region_count", 0)),
                 },
             )
             for p in points

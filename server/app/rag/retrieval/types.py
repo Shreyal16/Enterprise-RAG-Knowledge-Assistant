@@ -25,6 +25,7 @@ class RetrievedCandidate:
     bm25_rank: int | None = None
     sources: list[str] = field(default_factory=list)
     citation_id: str | None = None
+    ocr_meta: dict[str, Any] | None = None
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -46,4 +47,5 @@ class RetrievedCandidate:
             "dense_rank": self.dense_rank,
             "bm25_rank": self.bm25_rank,
             "sources": list(self.sources),
+            "has_ocr_regions": bool(self.ocr_meta and self.ocr_meta.get("regions")),
         }

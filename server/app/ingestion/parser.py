@@ -66,30 +66,44 @@ def _extract_pdf_text_per_page(path: Path) -> tuple[list[str], int]:
     return pages, len(pages)
 
 
-def _ocr_pdf_pages_with_adapter(path: Path, page_indices: list[int], settings: Settings) -> dict[int, str]:
-    """Render specified PDF pages to PNG in D:\\rag\\storage\\tmp and run local OCR adapter."""
+OCR_RENDER_SCALE = 2.0
+
+
+def _ocr_pdf_pages_with_adapter(path: Path, page_indices: list[int], settings: Settings) -> dict[int, tuple[str, dict]]:
+    """Render specified PDF pages to PNG in D:\\rag\\storage\\tmp and run local OCR adapter,
+    preserving bounding boxes, confidences, image dimensions, and page rotation."""
     import pypdfium2 as pdfium
 
     adapter = get_ocr_adapter(settings)
     tmp_root = Path(settings.temp_work_dir)
     tmp_root.mkdir(parents=True, exist_ok=True)
-    extracted: dict[int, str] = {}
+    extracted: dict[int, tuple[str, dict]] = {}
 
     pdf = pdfium.PdfDocument(str(path))
     try:
         with tempfile.TemporaryDirectory(dir=str(tmp_root)) as td:
             for idx in page_indices:
                 page = pdf[idx]
-                bitmap = page.render(scale=2.0)
+                page_rotation = int(page.get_rotation() or 0) % 360
+                bitmap = page.render(scale=OCR_RENDER_SCALE)
                 pil_img = bitmap.to_pil()
                 img_path = Path(td) / f"page_{idx + 1}.png"
                 pil_img.save(img_path)
-                text = adapter.extract_text_from_image(img_path)
-                extracted[idx] = text.strip()
+                page_res = adapter.extract_regions_from_image(img_path)
+                meta = page_res.to_ocr_meta(
+                    page_number=idx + 1,
+                    render_scale=OCR_RENDER_SCALE,
+                    page_rotation=page_rotation,
+                )
+                extracted[idx] = (page_res.text.strip(), meta)
                 logger.info(
-                    "Local OCR (%s) extracted %d chars from %s page %d",
+                    "Local OCR (%s) extracted %d chars / %d regions (rot=%d°, img=%dx%d) from %s page %d",
                     adapter.name,
-                    len(extracted[idx]),
+                    len(extracted[idx][0]),
+                    len(page_res.regions),
+                    page_rotation,
+                    page_res.image_width,
+                    page_res.image_height,
                     path.name,
                     idx + 1,
                 )
@@ -244,17 +258,29 @@ def parse_document(path: Path, mime_type: str, settings: Settings | None = None)
             page_count,
             cfg.ocr_engine,
         )
-        ocr_texts = _ocr_pdf_pages_with_adapter(path, scanned_indices, cfg)
+        ocr_results = _ocr_pdf_pages_with_adapter(path, scanned_indices, cfg)
         blocks = []
         for i, digital_txt in enumerate(page_texts):
-            final_txt = ocr_texts.get(i, "") if i in ocr_texts else digital_txt
-            if final_txt:
+            if i in ocr_results:
+                ocr_txt, ocr_meta = ocr_results[i]
+                if ocr_txt:
+                    blocks.append(
+                        ParsedBlock(
+                            text=ocr_txt,
+                            page_number=i + 1,
+                            section_heading=None,
+                            block_type="text",
+                            ocr_meta=ocr_meta,
+                        )
+                    )
+            elif digital_txt:
                 blocks.append(
                     ParsedBlock(
-                        text=final_txt,
+                        text=digital_txt,
                         page_number=i + 1,
                         section_heading=None,
                         block_type="text",
+                        ocr_meta=None,
                     )
                 )
         if not blocks:

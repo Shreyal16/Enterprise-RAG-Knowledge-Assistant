@@ -34,6 +34,7 @@ def reciprocal_rank_fusion(
             dense_rank=cand.dense_rank or rank,
             rrf_score=1.0 / (rrf_k + rank),
             sources=["dense"],
+            ocr_meta=cand.ocr_meta,
         )
         fused[cand.chunk_id] = entry
 
@@ -46,6 +47,8 @@ def reciprocal_rank_fusion(
             existing.rrf_score = (existing.rrf_score or 0.0) + contrib
             if "bm25" not in existing.sources:
                 existing.sources.append("bm25")
+            if existing.ocr_meta is None and cand.ocr_meta is not None:
+                existing.ocr_meta = cand.ocr_meta
         else:
             fused[cand.chunk_id] = RetrievedCandidate(
                 chunk_id=cand.chunk_id,
@@ -63,6 +66,7 @@ def reciprocal_rank_fusion(
                 bm25_rank=cand.bm25_rank or rank,
                 rrf_score=contrib,
                 sources=["bm25"],
+                ocr_meta=cand.ocr_meta,
             )
 
     ordered = sorted(

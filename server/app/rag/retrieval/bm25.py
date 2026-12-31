@@ -34,6 +34,7 @@ class _CachedChunkMeta:
     content_hash: str
     visibility: str
     owner_id: str | None
+    ocr_meta: dict[str, Any] | None = None
 
 
 @dataclass
@@ -129,6 +130,7 @@ class PostgresBM25Retriever:
                         content_hash=ch.content_hash,
                         visibility=vis,
                         owner_id=str(own) if own else None,
+                        ocr_meta=ch.ocr_meta_json,
                     )
                 )
                 corpus.append(toks)
@@ -215,6 +217,7 @@ class PostgresBM25Retriever:
                     bm25_score=sc,
                     bm25_rank=rank,
                     sources=["bm25"],
+                    ocr_meta=item.ocr_meta,
                 )
             )
             if len(candidates) >= k:

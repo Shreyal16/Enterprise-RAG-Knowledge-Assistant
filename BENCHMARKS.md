@@ -81,6 +81,35 @@ All resolved paths on `D:`: **`True`**
 | Exact ID `XKCD-9042-BETA` (warm, Viewer isolated) | `2379.1 ms` | `2111.1 ms` | `1.6 ms` | `266.3 ms` | `cache hit (PG reconciled)` |
 | Semantic query (rerank disabled) | `2067.4 ms` | `2066.8 ms` | `0.5 ms` | `0 ms` | `cache hit (Memurai)` |
 
+## Phase 6 Grounded RAG Chat Latencies (Measured Live, Offline, `qwen3-4b-q3`)
+
+| Scenario | End-to-End | LLM Latency | Gen Speed | GPU/CPU Split (`qwen3-4b-q3`) | Reranker Device | Outcome |
+|---|---|---|---|---|---|---|
+| E2E test — Page 2 parental leave (cold LLM) | `10427.3 ms` | `6822.9 ms` | `44.46 tok/s` | `83.3% GPU / 16.7% CPU` (`2228.1 / 2675.0 MiB`) | `cuda` | Cited `policy_2026.pdf` `p.2` (`[C1]`) |
+| E2E test — Unanswerable Mars question | `3696.6 ms` | — | — | `83.3% GPU / 16.7% CPU` | `cuda` | `abstained=True`, `0` citations |
+| Browser E2E — Page 2 parental leave (cold) | `14279.3 ms` | — | `28.66 tok/s` | `83.3% GPU / 16.7% CPU` | `cuda` | Cited `phase6_policy_2026.pdf` `p.2` |
+| Browser E2E — Unanswerable Mars question | `5070.4 ms` | — | `36.59 tok/s` | `83.3% GPU / 16.7% CPU` | `cuda` | `Insufficient Evidence`, `0` citations |
+| Browser E2E — Page 2 parental leave (warm LLM) | `3642.7 ms` | — | `35.98 tok/s` | `83.3% GPU / 16.7% CPU` | `cpu` (VRAM guard) | Transparent CPU rerank fallback kept warm GPU LLM fast |
+
+## Phase 7 Multi-Document Reasoning Latencies (Measured Live, Offline, `qwen3-4b-q3`)
+
+| Scenario | End-to-End | Gen Speed | GPU/CPU Split | Reranker Device | Outcome |
+|---|---|---|---|---|---|
+| E2E — 3 handbooks (`2024`/`2025`/`2026` + restricted memo) | `89787.9 ms` (cold LLM + 4 doc passes) | `43.23 tok/s` | `83.3% GPU / 16.7% CPU` | `cuda` | `version_diff`, `3/3` covered, `6` conflict hints, restricted doc blocked |
+| Browser E2E — 3 handbooks comparison | `23086.3 ms` | `42.8 tok/s` | `83.3% GPU / 16.7% CPU` | `cpu` (VRAM guard) | `Multi-Doc Comparison`, `Covered 3/3 docs`, `6` hints, cited `[C1]`–`[C3]` |
+| Comprehensive Gate E2E (7 docs, 4 roles, 7 queries) | `81.88 s` total | warm `1.69 s` stream | `83.3% GPU / 16.7% CPU` | `cpu` (VRAM guard at `243 MiB` free) | Version change vs contradiction, missing year + failed doc, 4-role RBAC PASS |
+
+## Phase 8 Local RAG Evaluation Benchmarks (7-Category Enterprise Corpus, Offline)
+
+| Run Config | Pass Rate | Faithfulness | Ctx Precision | Ctx Recall | Relevancy | MRR | NDCG@K | Cite Valid | Abstention | Avg Latency |
+|---|---|---|---|---|---|---|---|---|---|---|
+| E2E — `Rerank ON + Qwen3 Judge` | `100%` | `1.00` | `1.00` | `1.00` | `0.9207` | `1.000` | `1.000` | `1.00` | `1.00` | `9923.9 ms` |
+| E2E — `Rerank OFF` (no judge) | `100%` | — | `1.00` | `1.00` | `—` | `1.000` | `1.000` | `1.00` | `1.00` | `4784.5 ms` |
+| Browser — `Rerank ON + Judge` | `100% (7/7)` | `100%` | `100%` | `100%` | `92%` | `1.000` | `1.000` | `100%` | `100%` | `8669.7 ms` |
+| Browser — `Rerank OFF` (no judge) | `100% (7/7)` | `100%`* | `100%` | `100%` | `92%` | `1.000` | `1.000` | `100%` | `100%` | `5200.8 ms` |
+
+*\*When LLM judge is disabled, only the unanswerable abstention case records deterministic `faithfulness=1.0`; factual cases record `fact_recall`.*
+
 ## Recommended Runtime Settings (Finalized from Real Measurements)
 
 - **Default chat context (`LLM_CONTEXT_SIZE=2048`)**: Best speed/context balance — **`301.68 tok/s` prompt eval**, **`47.81 tok/s` generation**, `7.12s` total, `83.3% GPU / 16.7% CPU` transparent partial offload (`3476 / 4096 MiB` VRAM, `59°C`).

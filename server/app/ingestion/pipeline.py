@@ -128,6 +128,8 @@ def run_ingestion_pipeline(document_id: uuid.UUID, job_id: uuid.UUID | None = No
                     "visibility": visibility,
                     "owner_id": owner_id,
                     "chunk_type": c.chunk_type,
+                    "has_ocr_regions": bool(c.ocr_meta and c.ocr_meta.get("regions")),
+                    "ocr_region_count": len(c.ocr_meta.get("regions") or []) if c.ocr_meta else 0,
                 }
                 for c, vec in zip(chunks, vectors)
             ]
@@ -152,6 +154,7 @@ def run_ingestion_pipeline(document_id: uuid.UUID, job_id: uuid.UUID | None = No
                             token_count=c.token_count,
                             content_hash=c.content_hash,
                             bm25_tokens=c.bm25_tokens,
+                            ocr_meta_json=c.ocr_meta,
                             embedding_model=embedder.model_name,
                             embedding_dim=embedder.dimensions,
                         )

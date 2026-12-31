@@ -118,4 +118,126 @@ export const getDocumentFileUrl = (wsId, docId) =>
 export const runRetrievalDiagnostics = (wsId, payload) =>
   api.post(`/workspaces/${wsId}/rag/diagnostics`, payload).then((r) => r.data);
 
+// Chat & Grounded Generation
+export const fetchConversations = (wsId) =>
+  api.get(`/workspaces/${wsId}/conversations`).then((r) => r.data);
+
+export const createConversation = (wsId, title = null) =>
+  api.post(`/workspaces/${wsId}/conversations`, title ? { title } : {}).then((r) => r.data);
+
+export const fetchConversationDetail = (wsId, convId) =>
+  api.get(`/workspaces/${wsId}/conversations/${convId}`).then((r) => r.data);
+
+export const deleteConversation = (wsId, convId) =>
+  api.delete(`/workspaces/${wsId}/conversations/${convId}`);
+
+export const submitMessageFeedback = (wsId, messageId, rating, comment = null) =>
+  api
+    .post(`/workspaces/${wsId}/messages/${messageId}/feedback`, { rating, comment })
+    .then((r) => r.data);
+
+// RAG Evaluation (Phase 8 — 100% local)
+export const fetchEvalCapabilities = (wsId) =>
+  api.get(`/workspaces/${wsId}/evaluation/capabilities`).then((r) => r.data);
+
+export const seedSampleEvalCorpus = (wsId) =>
+  api.post(`/workspaces/${wsId}/evaluation/seed-sample`, {}, { timeout: 180000 }).then((r) => r.data);
+
+export const fetchEvalDatasets = (wsId) =>
+  api.get(`/workspaces/${wsId}/evaluation/datasets`).then((r) => r.data);
+
+export const createEvalDataset = (wsId, payload) =>
+  api.post(`/workspaces/${wsId}/evaluation/datasets`, payload).then((r) => r.data);
+
+export const deleteEvalDataset = (wsId, datasetId) =>
+  api.delete(`/workspaces/${wsId}/evaluation/datasets/${datasetId}`);
+
+export const fetchEvalRuns = (wsId) =>
+  api.get(`/workspaces/${wsId}/evaluation/runs`).then((r) => r.data);
+
+export const fetchEvalRunDetail = (wsId, runId) =>
+  api.get(`/workspaces/${wsId}/evaluation/runs/${runId}`).then((r) => r.data);
+
+export const executeEvalRun = (wsId, payload) =>
+  api.post(`/workspaces/${wsId}/evaluation/runs`, payload, { timeout: 300000 }).then((r) => r.data);
+
+/**
+ * Stream chat answer via SSE (POST /api/workspaces/{wsId}/conversations/{convId}/messages/stream).
+ * Includes double-submit CSRF header and one automatic /auth/refresh retry on 401.
+ */
+export async function streamChatMessage(wsId, convId, payload, onEvent, signal) {
+  const url = `/api/workspaces/${wsId}/conversations/${convId}/messages/stream`;
+
+  const doFetch = () => {
+    const headers = { "Content-Type": "application/json", Accept: "text/event-stream" };
+    const csrf = readCookie("rag_csrf_token");
+    if (csrf) headers["X-CSRF-Token"] = csrf;
+    return fetch(url, {
+      method: "POST",
+      credentials: "include",
+      headers,
+      body: JSON.stringify(payload),
+      signal,
+    });
+  };
+
+  let res = await doFetch();
+  if (res.status === 401) {
+    try {
+      await api.post("/auth/refresh");
+      res = await doFetch();
+    } catch {
+      // fall through to error handling below
+    }
+  }
+
+  if (!res.ok) {
+    let detail = `HTTP ${res.status}`;
+    try {
+      const errJson = await res.json();
+      if (errJson?.detail) detail = errJson.detail;
+    } catch {
+      // ignore non-JSON body
+    }
+    throw new Error(detail);
+  }
+
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder("utf-8");
+  let buffer = "";
+
+  const dispatchBlock = (block) => {
+    let eventName = "message";
+    const dataLines = [];
+    for (const rawLine of block.split(/\r?\n/)) {
+      if (rawLine.startsWith("event:")) {
+        eventName = rawLine.slice(6).trim();
+      } else if (rawLine.startsWith("data:")) {
+        dataLines.push(rawLine.slice(5).trimStart());
+      }
+    }
+    if (!dataLines.length) return;
+    const rawData = dataLines.join("\n");
+    try {
+      onEvent(eventName, JSON.parse(rawData));
+    } catch {
+      onEvent(eventName, { raw: rawData });
+    }
+  };
+
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    let sepIdx;
+    while ((sepIdx = buffer.search(/\r?\n\r?\n/)) !== -1) {
+      const block = buffer.slice(0, sepIdx);
+      const matchLen = buffer.slice(sepIdx).startsWith("\r\n\r\n") ? 4 : 2;
+      buffer = buffer.slice(sepIdx + matchLen);
+      if (block.trim()) dispatchBlock(block);
+    }
+  }
+  if (buffer.trim()) dispatchBlock(buffer);
+}
+
 export default api;

@@ -4,6 +4,7 @@ import hashlib
 import re
 import uuid
 from dataclasses import dataclass, field
+from typing import Any
 
 # Lightweight stopword set preserving policy/technical terms, numbers, IDs, dates
 STOPWORDS = {
@@ -22,6 +23,7 @@ class ParsedBlock:
     page_number: int | None = None
     section_heading: str | None = None
     block_type: str = "text"  # text | table | list
+    ocr_meta: dict[str, Any] | None = None
 
 
 @dataclass
@@ -39,6 +41,7 @@ class ChunkRecord:
     token_count: int
     content_hash: str
     bm25_tokens: list[str] = field(default_factory=list)
+    ocr_meta: dict[str, Any] | None = None
 
 
 def estimate_tokens(text: str) -> int:
@@ -79,6 +82,32 @@ def _split_long_text(text: str, max_words: int, overlap_words: int) -> list[str]
     return parts
 
 
+def _compact_alnum(text: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "", text.lower())
+
+
+def _filter_ocr_meta_for_piece(ocr_meta: dict[str, Any] | None, piece_text: str) -> dict[str, Any] | None:
+    """When splitting a single OCR block into multiple chunks, keep only matching regions."""
+    if not ocr_meta:
+        return None
+    regions = ocr_meta.get("regions") or []
+    if not regions:
+        return ocr_meta
+    compact_piece = _compact_alnum(piece_text)
+    if not compact_piece:
+        return {**ocr_meta, "regions": []}
+    matched = [r for r in regions if _compact_alnum(str(r.get("text", ""))) in compact_piece]
+    if not matched:
+        # Fallback: word overlap for lines partially spanning chunk boundaries
+        piece_words = {w for w in re.findall(r"[a-z0-9]{3,}", piece_text.lower())}
+        matched = [
+            r
+            for r in regions
+            if piece_words & {w for w in re.findall(r"[a-z0-9]{3,}", str(r.get("text", "")).lower())}
+        ]
+    return {**ocr_meta, "regions": matched}
+
+
 def build_structure_aware_chunks(
     blocks: list[ParsedBlock],
     *,
@@ -89,30 +118,32 @@ def build_structure_aware_chunks(
     chunk_size_tokens: int = 450,
     chunk_overlap_tokens: int = 60,
 ) -> list[ChunkRecord]:
-    """Group parsed blocks into chunks respecting headings, page numbers, and table integrity."""
+    """Group parsed blocks into chunks respecting headings, page numbers, table integrity, and OCR metadata."""
     max_words = max(40, int(chunk_size_tokens / 1.3))
     overlap_words = max(0, min(max_words // 3, int(chunk_overlap_tokens / 1.3)))
 
-    raw_chunks: list[tuple[str, int | None, int | None, str | None, str]] = []
+    raw_chunks: list[tuple[str, int | None, int | None, str | None, str, dict[str, Any] | None]] = []
     buf_texts: list[str] = []
     buf_words = 0
     buf_page_start: int | None = None
     buf_page_end: int | None = None
     buf_heading: str | None = None
     buf_type = "text"
+    buf_ocr_meta: dict[str, Any] | None = None
 
     def flush() -> None:
-        nonlocal buf_texts, buf_words, buf_page_start, buf_page_end, buf_type
+        nonlocal buf_texts, buf_words, buf_page_start, buf_page_end, buf_type, buf_ocr_meta
         if not buf_texts:
             return
         combined = "\n\n".join(buf_texts).strip()
         if combined:
-            raw_chunks.append((combined, buf_page_start, buf_page_end, buf_heading, buf_type))
+            raw_chunks.append((combined, buf_page_start, buf_page_end, buf_heading, buf_type, buf_ocr_meta))
         buf_texts = []
         buf_words = 0
         buf_page_start = None
         buf_page_end = None
         buf_type = "text"
+        buf_ocr_meta = None
 
     for blk in blocks:
         text = blk.text.strip()
@@ -125,7 +156,7 @@ def build_structure_aware_chunks(
         if blk.block_type == "table":
             flush()
             if words_in_blk <= max_words * 2:
-                raw_chunks.append((text, blk.page_number, blk.page_number, heading, "table"))
+                raw_chunks.append((text, blk.page_number, blk.page_number, heading, "table", blk.ocr_meta))
             else:
                 # Split oversized table by lines preserving header line
                 lines = [ln for ln in text.splitlines() if ln.strip()]
@@ -135,24 +166,27 @@ def build_structure_aware_chunks(
                 for ln in lines[1:] or lines:
                     lw = len(ln.split())
                     if acc and acc_w + lw > max_words:
+                        piece = "\n".join([header] + acc if header and lines[1:] else acc)
                         raw_chunks.append(
-                            ("\n".join([header] + acc if header and lines[1:] else acc), blk.page_number, blk.page_number, heading, "table")
+                            (piece, blk.page_number, blk.page_number, heading, "table", _filter_ocr_meta_for_piece(blk.ocr_meta, piece))
                         )
                         acc = []
                         acc_w = 0
                     acc.append(ln)
                     acc_w += lw
                 if acc:
+                    piece = "\n".join([header] + acc if header and lines[1:] else acc)
                     raw_chunks.append(
-                        ("\n".join([header] + acc if header and lines[1:] else acc), blk.page_number, blk.page_number, heading, "table")
+                        (piece, blk.page_number, blk.page_number, heading, "table", _filter_ocr_meta_for_piece(blk.ocr_meta, piece))
                     )
             buf_heading = heading
             continue
 
-        # Flush on page change or section heading change so every citation points to an exact page
+        # Flush on page change, section heading change, or digital<->OCR boundary
         if buf_texts and (
             (blk.section_heading and blk.section_heading != buf_heading)
             or (blk.page_number is not None and buf_page_end is not None and blk.page_number != buf_page_end)
+            or ((blk.ocr_meta is not None) != (buf_ocr_meta is not None))
         ):
             flush()
 
@@ -160,7 +194,9 @@ def build_structure_aware_chunks(
         if words_in_blk > max_words:
             flush()
             for piece in _split_long_text(text, max_words, overlap_words):
-                raw_chunks.append((piece, blk.page_number, blk.page_number, heading, blk.block_type))
+                raw_chunks.append(
+                    (piece, blk.page_number, blk.page_number, heading, blk.block_type, _filter_ocr_meta_for_piece(blk.ocr_meta, piece))
+                )
             buf_heading = heading
             continue
 
@@ -177,13 +213,21 @@ def build_structure_aware_chunks(
         buf_heading = heading
         if blk.block_type == "list" and not buf_texts:
             buf_type = "list"
+        if blk.ocr_meta is not None:
+            if buf_ocr_meta is None:
+                buf_ocr_meta = blk.ocr_meta
+            else:
+                buf_ocr_meta = {
+                    **buf_ocr_meta,
+                    "regions": list(buf_ocr_meta.get("regions") or []) + list(blk.ocr_meta.get("regions") or []),
+                }
         buf_texts.append(text)
         buf_words += words_in_blk
 
     flush()
 
     records: list[ChunkRecord] = []
-    for idx, (text, p_start, p_end, heading, ctype) in enumerate(raw_chunks):
+    for idx, (text, p_start, p_end, heading, ctype, ocr_meta) in enumerate(raw_chunks):
         prefix = f"Section: {heading}\n" if heading and not text.startswith(heading) else ""
         stored_text = f"{prefix}{text}".strip()
         chash = hashlib.sha256(stored_text.encode("utf-8")).hexdigest()
@@ -202,6 +246,7 @@ def build_structure_aware_chunks(
                 token_count=estimate_tokens(stored_text),
                 content_hash=chash,
                 bm25_tokens=tokenize_for_bm25(stored_text),
+                ocr_meta=ocr_meta,
             )
         )
     return records

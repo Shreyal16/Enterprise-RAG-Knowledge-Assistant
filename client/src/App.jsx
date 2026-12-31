@@ -3,8 +3,10 @@ import { AuthProvider, useAuth } from "./context/AuthContext";
 import { WorkspaceProvider } from "./context/WorkspaceContext";
 import AppLayout from "./layouts/AppLayout";
 import AuthPage from "./pages/AuthPage";
+import ChatPage from "./pages/ChatPage";
 import DiagnosticsPage from "./pages/DiagnosticsPage";
 import DocumentsPage from "./pages/DocumentsPage";
+import EvaluationPage from "./pages/EvaluationPage";
 import PhasePlaceholderPage from "./pages/PhasePlaceholderPage";
 import RetrievalLabPage from "./pages/RetrievalLabPage";
 import WorkspacesPage from "./pages/WorkspacesPage";
@@ -38,29 +40,11 @@ function ProtectedApp() {
               />
             }
           />
-          <Route
-            path="/chat"
-            element={
-              <PhasePlaceholderPage
-                title="Knowledge Chat & Citation Viewer"
-                phase="Phase 6"
-                description="SSE streaming answers from local Qwen3 4B Q3_K_M with verified citations and bundled pdfjs-dist highlighting."
-              />
-            }
-          />
+          <Route path="/chat" element={<ChatPage />} />
           <Route path="/retrieval" element={<RetrievalLabPage />} />
           <Route path="/documents" element={<DocumentsPage />} />
           <Route path="/workspaces" element={<WorkspacesPage />} />
-          <Route
-            path="/evaluation"
-            element={
-              <PhasePlaceholderPage
-                title="RAG Evaluation"
-                phase="Phase 8"
-                description="Local Ragas evaluation runs, Recall@K, MRR, NDCG@K, Citation Validity Rate, and config comparisons."
-              />
-            }
-          />
+          <Route path="/evaluation" element={<EvaluationPage />} />
           <Route path="/diagnostics" element={<DiagnosticsPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>
