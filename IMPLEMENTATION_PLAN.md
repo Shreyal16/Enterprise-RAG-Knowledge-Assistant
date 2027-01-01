@@ -15,8 +15,8 @@ Tracks completion, acceptance criteria, and verification evidence for each seque
 | 6 | Grounded generation, citation validation, SSE streaming & bundled `pdfjs-dist` chat UI (+ OCR coordinate highlighting) | **Complete, Verified & Browser-Tested (Offline)** | Approved |
 | 7 | Multi-document reasoning (comparison, synthesis, conflict detection) | **Complete, Verified & Browser-Tested (Offline)** | Approved |
 | 8 | Local RAG evaluation (Ragas + deterministic metrics + synthetic sample corpus) | **Complete, Verified & Browser-Tested (Offline)** | Approved |
-| 9 | Analytics dashboard, workspace admin, audit logs & diagnostics UI | **Complete, Verified & Browser-Tested (Offline)** | Awaiting Approval |
-| 10 | Security hardening, full tests, offline verification & optional Linux/cloud Docker deployment | Pending | — |
+| 9 | Analytics dashboard, workspace admin, audit logs & diagnostics UI | **Complete, Verified & Browser-Tested (Offline)** | Approved |
+| 10 | Security hardening, offline verification script, full regression pass & docs *(deployment deferred)* | **Complete (Deployment Deferred)** | Final Report |
 
 ---
 
@@ -133,3 +133,13 @@ Tracks completion, acceptance criteria, and verification evidence for each seque
 - [x] Live offline E2E (`test_phase9_analytics_e2e.py`) → **`1 passed in 8.00s`** (real doc counts, chunks, failed job, chat stats, feedback satisfaction, restricted RBAC isolation for counts/chunks/audit logs, live GPU telemetry)
 - [x] Frontend `vite build` passed (`7.21s`, zero CDNs)
 - [x] Real Phase 9 browser E2E (`982a8ed7-0a56-46a4-9c16-212af0dd3fc0`): **`0` console errors, `0` post-auth failed requests**; verified `Fast Baseline` `Faithfulness: —`, live KPIs (`7` docs, `7` chunks, `avg ingest 2140.9 ms`, `1/1` conv/query, `100%` satisfaction, `49.21 tok/s`, `1523.7 ms` LLM), both Recharts charts, GPU/VRAM bar (`3365/4096 MiB`), `qwen3-4b-q3:latest` `83.3% GPU / 16.7% CPU`, and audit log filtering (`11` → `1` → `11`).
+
+## Phase 10 Acceptance Criteria *(Deployment Deferred)*
+- [x] Hardened browser security headers middleware added in `app/main.py` (`X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`)
+- [x] Static zero-cloud, zero-CDN, XSS & unsafe-pattern audit passed across all source & `dist/` files (0 hits)
+- [x] Automated offline verifier created (`infrastructure/scripts/verify_offline.py` + `verify_offline.ps1`)
+- [x] Dependency & CUDA integrity check: `pip check` clean; `torch 2.6.0+cu124`, `torchvision 0.21.0+cu124`, `cuda: True`
+- [x] Full Python unit regression suite (`server/app/tests/unit`) → **`28 passed in 1.65s`**
+- [x] Full Vitest frontend suite (`client/`) → **`2 passed in 0.98s`**
+- [x] `README.md` and `IMPLEMENTATION_PLAN.md` updated with final architecture, commands, and offline verification procedure
+- [ ] Production deployment *(explicitly deferred by user request)*

@@ -96,6 +96,11 @@ def create_app() -> FastAPI:
         elapsed_ms = round((time.perf_counter() - t0) * 1000, 1)
         response.headers["X-Request-ID"] = request_id
         response.headers["X-Process-Time-Ms"] = str(elapsed_ms)
+        # Hardened browser security headers
+        response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        response.headers.setdefault("X-Frame-Options", "DENY")
+        response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+        response.headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
         return response
 
     @app.exception_handler(Exception)
