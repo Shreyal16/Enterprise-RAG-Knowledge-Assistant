@@ -345,7 +345,7 @@ export default function EvaluationPage() {
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
           {[
             { label: "Pass Rate", val: `${pct(m.pass_rate)} (${m.passed_cases ?? 0}/${m.total_cases ?? 0})` },
-            { label: "Faithfulness", val: pct(m.faithfulness) },
+            { label: "Faithfulness", val: selectedRun.config?.use_llm_judge === false ? "—" : pct(m.faithfulness) },
             { label: "Context Precision", val: pct(m.context_precision) },
             { label: "Context Recall", val: pct(m.context_recall) },
             { label: "Answer Relevancy", val: pct(m.response_relevancy) },
@@ -452,7 +452,7 @@ export default function EvaluationPage() {
                       </td>
                       <td className="px-3 py-2 font-mono text-[10px] text-emerald-300">{r.status}</td>
                       <td className="px-3 py-2 font-mono">{pct(r.metrics?.pass_rate)}</td>
-                      <td className="px-3 py-2 font-mono">{pct(r.metrics?.faithfulness)}</td>
+                      <td className="px-3 py-2 font-mono">{r.config?.use_llm_judge === false ? "—" : pct(r.metrics?.faithfulness)}</td>
                       <td className="px-3 py-2 font-mono">{pct(r.metrics?.context_recall)}</td>
                       <td className="px-3 py-2 font-mono">{r.metrics?.mrr != null ? r.metrics.mrr.toFixed(3) : "—"}</td>
                       <td className="px-3 py-2 font-mono">{pct(r.metrics?.citation_validity)}</td>

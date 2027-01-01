@@ -14,8 +14,8 @@ Tracks completion, acceptance criteria, and verification evidence for each seque
 | 5 | Advanced hybrid retrieval (dense, BM25, RRF, CrossEncoder rerank, diagnostics + Retrieval Lab UI) | **Complete, Verified & Browser-Tested (Offline)** | Awaiting Approval |
 | 6 | Grounded generation, citation validation, SSE streaming & bundled `pdfjs-dist` chat UI (+ OCR coordinate highlighting) | **Complete, Verified & Browser-Tested (Offline)** | Approved |
 | 7 | Multi-document reasoning (comparison, synthesis, conflict detection) | **Complete, Verified & Browser-Tested (Offline)** | Approved |
-| 8 | Local RAG evaluation (Ragas + deterministic metrics + synthetic sample corpus) | **Complete, Verified & Browser-Tested (Offline)** | Awaiting Approval |
-| 9 | Analytics dashboard, workspace admin, audit logs & diagnostics UI | Pending | — |
+| 8 | Local RAG evaluation (Ragas + deterministic metrics + synthetic sample corpus) | **Complete, Verified & Browser-Tested (Offline)** | Approved |
+| 9 | Analytics dashboard, workspace admin, audit logs & diagnostics UI | **Complete, Verified & Browser-Tested (Offline)** | Awaiting Approval |
 | 10 | Security hardening, full tests, offline verification & optional Linux/cloud Docker deployment | Pending | — |
 
 ---
@@ -125,3 +125,11 @@ Tracks completion, acceptance criteria, and verification evidence for each seque
 - [x] Offline live E2E (`test_phase8_eval_e2e.py`) → **`1 passed in 120.21s`** (7 seeded docs, 2 runs: `Rerank ON + Judge` `pass=1.0`, `faith=1.0`, `recall=1.0`, `prec=1.0`, `rel=0.9207`, `mrr=1.0`, `ndcg=1.0`, `cite_valid=1.0`, `abst=1.0`, `avg=9923.9 ms` vs `Rerank OFF` `avg=4784.5 ms`)
 - [x] Frontend `vite build` passed (`6.20s`, zero CDNs)
 - [x] Real Phase 8 browser E2E (`20a86e53-ca1c-4872-913c-b98abbf717f7`): **`0` console errors, `0` post-auth failed requests**; verified seeding, both runs (`8669.7 ms` vs `5200.8 ms`), both Recharts charts side by side (`6` SVGs), KPI cards, `Show Failed Only` toggle, and all 7 case categories.
+
+## Phase 9 Acceptance Criteria
+- [x] Live analytics API (`summary`, `query-stats`, RBAC-filtered paginated `activity` audit log) wired in `app/main.py` (`app/api/analytics.py`) — zero hardcoded metrics; non-admins never see restricted doc counts/chunks or restricted `document.*` audit events
+- [x] Recharts `DashboardPage.jsx` (`/`, replacing final placeholder route): 5 primary KPI cards, Document Status BarChart, 14-day Query Activity BarChart, live RTX 3050 GPU/VRAM/Ollama allocation telemetry panel, Latest Evaluation Snapshot card, Failed Ingestion Jobs panel, and filterable/paginated Audit Log table
+- [x] Phase 8 polish applied: `EvaluationPage.jsx` displays `—` for Faithfulness when `use_llm_judge === false` (instead of averaging the single deterministic unanswerable case as `100%`)
+- [x] Live offline E2E (`test_phase9_analytics_e2e.py`) → **`1 passed in 8.00s`** (real doc counts, chunks, failed job, chat stats, feedback satisfaction, restricted RBAC isolation for counts/chunks/audit logs, live GPU telemetry)
+- [x] Frontend `vite build` passed (`7.21s`, zero CDNs)
+- [x] Real Phase 9 browser E2E (`982a8ed7-0a56-46a4-9c16-212af0dd3fc0`): **`0` console errors, `0` post-auth failed requests**; verified `Fast Baseline` `Faithfulness: —`, live KPIs (`7` docs, `7` chunks, `avg ingest 2140.9 ms`, `1/1` conv/query, `100%` satisfaction, `49.21 tok/s`, `1523.7 ms` LLM), both Recharts charts, GPU/VRAM bar (`3365/4096 MiB`), `qwen3-4b-q3:latest` `83.3% GPU / 16.7% CPU`, and audit log filtering (`11` → `1` → `11`).

@@ -4,6 +4,7 @@ import { WorkspaceProvider } from "./context/WorkspaceContext";
 import AppLayout from "./layouts/AppLayout";
 import AuthPage from "./pages/AuthPage";
 import ChatPage from "./pages/ChatPage";
+import DashboardPage from "./pages/DashboardPage";
 import DiagnosticsPage from "./pages/DiagnosticsPage";
 import DocumentsPage from "./pages/DocumentsPage";
 import EvaluationPage from "./pages/EvaluationPage";
@@ -30,16 +31,7 @@ function ProtectedApp() {
     <WorkspaceProvider>
       <Routes>
         <Route element={<AppLayout />}>
-          <Route
-            path="/"
-            element={
-              <PhasePlaceholderPage
-                title="Analytics Dashboard"
-                phase="Phase 9"
-                description="Real PostgreSQL, ingestion, retrieval, latency, and live GPU/model utilization metrics."
-              />
-            }
-          />
+          <Route path="/" element={<DashboardPage />} />
           <Route path="/chat" element={<ChatPage />} />
           <Route path="/retrieval" element={<RetrievalLabPage />} />
           <Route path="/documents" element={<DocumentsPage />} />

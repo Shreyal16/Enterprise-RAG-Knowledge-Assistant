@@ -161,6 +161,16 @@ export const fetchEvalRunDetail = (wsId, runId) =>
 export const executeEvalRun = (wsId, payload) =>
   api.post(`/workspaces/${wsId}/evaluation/runs`, payload, { timeout: 300000 }).then((r) => r.data);
 
+// Analytics & Audit Logs (Phase 9)
+export const fetchAnalyticsSummary = (wsId) =>
+  api.get(`/workspaces/${wsId}/analytics/summary`).then((r) => r.data);
+
+export const fetchQueryStats = (wsId, days = 14) =>
+  api.get(`/workspaces/${wsId}/analytics/query-stats`, { params: { days } }).then((r) => r.data);
+
+export const fetchWorkspaceActivity = (wsId, params = {}) =>
+  api.get(`/workspaces/${wsId}/analytics/activity`, { params }).then((r) => r.data);
+
 /**
  * Stream chat answer via SSE (POST /api/workspaces/{wsId}/conversations/{convId}/messages/stream).
  * Includes double-submit CSRF header and one automatic /auth/refresh retry on 401.

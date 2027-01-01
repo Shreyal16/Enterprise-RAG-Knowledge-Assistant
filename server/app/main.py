@@ -9,6 +9,7 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
+from app.api.analytics import router as analytics_router
 from app.api.auth import router as auth_router
 from app.api.chat import router as chat_router
 from app.api.documents import router as documents_router
@@ -112,6 +113,7 @@ def create_app() -> FastAPI:
     app.include_router(rag_router, prefix="/api")
     app.include_router(chat_router, prefix="/api")
     app.include_router(evaluation_router, prefix="/api")
+    app.include_router(analytics_router, prefix="/api")
     return app
 
 
